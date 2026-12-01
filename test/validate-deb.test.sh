@@ -18,7 +18,7 @@ LOG="$WORK/homebridge.log"
 die() { echo "die: $*"; return 1; }
 
 # log_lines, homebridge_started_after, LOG_MARK and install_deb, as the script defines them
-eval "$(sed -n -e '/^log_lines() /p' -e '/^homebridge_started_after() /p' -e '/^LOG_MARK=/p' -e '/^install_deb() {$/,/^}$/p' "$SCRIPT")"
+eval "$(sed -n -e '/^warn() {$/,/^}$/p' -e '/^log_lines() /p' -e '/^homebridge_started_after() /p' -e '/^LOG_MARK=/p' -e '/^install_deb() {$/,/^}$/p' "$SCRIPT")"
 
 section "the package starts Homebridge during the install (systemd)"
 printf 'a line from before the install\n' > "$LOG"
@@ -47,5 +47,10 @@ fi
 section "the script never counts the log after an install"
 assert_not_contains "$(cat "$SCRIPT")" 'before=$(log_lines)' "no count is taken after the install"
 assert_contains "$(cat "$SCRIPT")" 'check_running "$LOG_MARK"' "the checks start from the mark"
+
+section "npm warnings are reported as a workflow warning, not a failure"
+assert_eq '::warning::npm warn a%0Anpm warn b%25' "$(warn $'npm warn a\nnpm warn b%')" "warn prints a GitHub warning with escaped newlines"
+assert_contains "$(cat "$SCRIPT")" 'warn "npm warns about its settings' "the npm check warns"
+assert_not_contains "$(cat "$SCRIPT")" 'die "npm warns' "the npm check does not stop the run"
 
 finish

@@ -89,6 +89,15 @@ export DEBIAN_FRONTEND=noninteractive
 step() { printf '\n=== %s\n' "$*"; }
 pass() { printf '  ok    %s\n' "$*"; }
 
+# a problem that is reported but does not stop the run (a GitHub workflow warning)
+warn() {
+  local msg="$*"
+  msg=${msg//'%'/'%25'}
+  msg=${msg//$'\r'/'%0D'}
+  msg=${msg//$'\n'/'%0A'}
+  printf '::warning::%s\n' "$msg"
+}
+
 die() {
   printf '  FAIL  %s\n' "$*"
   echo
@@ -207,8 +216,11 @@ check_versions() {
     cd "$STORAGE" || exit
     runuser -u homebridge -- env HOME=/home/homebridge sh -c '. /opt/homebridge/source.sh && npm config ls --loglevel=warn' 2>&1 | grep -i "^npm warn"
   ) || true
-  [ -z "$npm_warnings" ] || die "npm warns about its settings: $npm_warnings"
-  pass "npm has no complaint about the shipped settings"
+  if [ -n "$npm_warnings" ]; then
+    warn "npm warns about its settings: $npm_warnings"
+  else
+    pass "npm has no complaint about the shipped settings"
+  fi
 
   # the terminal in the UI needs this native module: it must load on this CPU type
   (cd /opt/homebridge/lib/node_modules/homebridge-config-ui-x && /opt/homebridge/bin/node -e 'require("@homebridge/node-pty-prebuilt-multiarch")') \

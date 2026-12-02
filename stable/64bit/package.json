@@ -19,6 +19,6 @@
   "dependencies": {
     "homebridge": "2.5.1",
     "homebridge-config-ui-x": "5.30.2",
-    "node": "26.13.1"
+    "node": "26.14.0"
   }
 }

@@ -1,0 +1,30 @@
+name: 'Enable 32-bit ARM'
+description: 'Makes sure this runner can run 32-bit ARM containers. Installs the QEMU emulator only when the machine can not run them itself.'
+
+# GitHub's 64-bit ARM runners are not all the same. Most run 32-bit ARM programs directly, but some
+# stop with "exec format error" (first seen on 2026-12-05). A job can not choose its machine, so it
+# tries first and only falls back to the emulator, which is slower.
+# To update the emulator: change the version and the digest, from
+# https://hub.docker.com/r/tonistiigi/binfmt/tags.
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Enable 32-bit ARM
+      shell: bash
+      env:
+        ARM32_IMAGE: 'arm32v7/debian:bookworm'
+        BINFMT_IMAGE: 'tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0'
+      run: |
+        # Pull first, so that a download problem is not mistaken for a machine without 32-bit support
+        docker pull --quiet --platform linux/arm/v7 "$ARM32_IMAGE"
+        runs_arm32() { docker run --rm --platform linux/arm/v7 "$ARM32_IMAGE" true; }
+
+        if runs_arm32; then
+          echo "This machine runs 32-bit ARM programs directly."
+          exit 0
+        fi
+
+        echo "::notice::This runner can not run 32-bit ARM programs directly, so this job uses the QEMU emulator (slower)."
+        docker run --rm --privileged "$BINFMT_IMAGE" --install arm
+        runs_arm32

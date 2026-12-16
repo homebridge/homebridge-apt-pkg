@@ -5,6 +5,7 @@ name: CI
 #   scripts run in a sandbox with fake commands).
 # - "Build and install": builds the stable package from the pull request, then installs it on the
 #   runner as an upgrade from the published package, starts it, removes it and purges it.
+# - "32-bit ARM emulator": checks the fallback for ARM runners that can not run 32-bit programs.
 
 on:
   pull_request:
@@ -47,6 +48,23 @@ jobs:
 
       - name: Run the tests
         run: ./test/run.sh
+
+  arm32:
+    name: 32-bit ARM emulator
+    # An Intel runner can never run ARM programs directly, so this always takes the emulator path
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable 32-bit ARM
+        uses: ./.github/actions/enable-arm32
+
+      - name: Run a 32-bit ARM program
+        run: test "$(docker run --rm --platform linux/arm/v7 arm32v7/debian:bookworm dpkg --print-architecture)" = armhf
 
   package:
     name: Build and install the package (amd64)

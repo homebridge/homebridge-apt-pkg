@@ -366,7 +366,7 @@ jobs:
             repo/*.deb
 
   # Step 4b: Publish to the Cloudflare R2 APT repository, in parallel with S3.
-  # Independent of the S3 jobs and never fails the release (continue-on-error inside).
+  # This is the live repository (repo.homebridge.io). Independent of the S3 jobs.
   publish_apt_r2:
     name: Publish to R2 APT Repository
     needs: [promote_to_release, create_prerelease, generate_version, generate_stable_version]
@@ -407,8 +407,10 @@ jobs:
   # Step 6: Validate APT installation after publishing
   validate_apt:
     name: Validate APT Installation
-    needs: [purge_cloudflare_cache, publish_apt, generate_version, generate_stable_version]
-    if: always() && needs.publish_apt.result == 'success'
+    # repo.homebridge.io is served from R2, so only the R2 publish decides. The S3 jobs are waited
+    # for, but a failure of that fallback copy does not stop the release.
+    needs: [publish_apt_r2, purge_cloudflare_cache, publish_apt, generate_version, generate_stable_version]
+    if: always() && needs.publish_apt_r2.result == 'success'
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-validate-homebridge.yml

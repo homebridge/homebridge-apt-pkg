@@ -49,8 +49,10 @@ assert_contains "$(validate '.jobs.validate_prerelease_homebridge.steps | map(.r
 assert_contains "$(validate '.jobs.validate_prerelease_armhf.steps | map(.run // "") | join("\n")')" \
   "--platform linux/arm/v7" "the 32-bit ARM package is installed and started in a 32-bit container"
 # Some ARM runners can not run 32-bit programs: both jobs must prepare the machine before they need it
+# shellcheck disable=SC2016 # $on, $build and $run belong to jq
 assert_eq "true" "$(stage2 '.jobs.build_packages.steps | (map(.uses == "./.github/actions/enable-arm32") | index(true)) as $on | (map(.run // "" | contains("build-local.sh")) | index(true)) as $build | $on != null and $on < $build')" \
   "32-bit ARM is enabled before the packages are built"
+# shellcheck disable=SC2016 # $on, $build and $run belong to jq
 assert_eq "true" "$(validate '.jobs.validate_prerelease_armhf.steps | (map(.uses == "./.github/actions/enable-arm32") | index(true)) as $on | (map(.run // "" | contains("linux/arm/v7")) | index(true)) as $run | $on != null and $on < $run')" \
   "32-bit ARM is enabled before the 32-bit package is checked"
 assert_eq "validate_prerelease" "$(stage2 '.jobs.promote_to_release.needs | map(select(. == "validate_prerelease")) | .[0]')" \

@@ -132,7 +132,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each architecture builds on a runner that can run its programs directly (no emulation).
+        # Each architecture builds on a runner that can run its programs directly. The exception: some
+        # ARM runners can not run 32-bit programs, and then .github/actions/enable-arm32 adds an emulator.
         # The build image for each one is set in scripts/build-local.sh.
         include:
           - name: debian-x86_64
@@ -151,6 +152,10 @@ jobs:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
+
+    - name: Enable 32-bit ARM
+      if: matrix.QEMU_ARCH == 'arm'
+      uses: ./.github/actions/enable-arm32
 
     - name: Build package
       env:

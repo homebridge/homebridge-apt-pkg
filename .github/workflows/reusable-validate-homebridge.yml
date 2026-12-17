@@ -103,8 +103,9 @@ jobs:
           DEB=$(find debs -maxdepth 1 -name "homebridge_*_${ARCH}.deb")
           sudo ./test/e2e/validate-deb.sh --upgrade-from-apt "$CHANNEL" --lifecycle "$DEB"
 
-  # GitHub has no 32-bit ARM runners. The 64-bit ARM runners can run 32-bit ARM programs, so the
-  # package is installed and started in a 32-bit Debian container (no systemd in there).
+  # GitHub has no 32-bit ARM runners, so the package is installed and started in a 32-bit Debian
+  # container on a 64-bit ARM runner (no systemd in there). Most of those runners can run 32-bit ARM
+  # programs; enable-arm32 adds an emulator on the ones that can not.
   validate_prerelease_armhf:
     name: Validate PreRelease Package (armhf, in a container)
     if: inputs.validation_type == 'prerelease'
@@ -122,6 +123,9 @@ jobs:
           tag: ${{ inputs.release_tag }}
           fileName: 'homebridge_*_armhf.deb'
           out-file-path: 'debs'
+
+      - name: Enable 32-bit ARM
+        uses: ./.github/actions/enable-arm32
 
       - name: Install, start and check in a 32-bit ARM container
         run: |

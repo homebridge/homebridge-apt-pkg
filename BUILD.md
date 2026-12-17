@@ -59,7 +59,7 @@ The steps run in this order. Each one only runs when the one before it worked.
 |---|-----|--------------|
 | 1 | `preflight` | Stops when the stream may not build from this branch (`scripts/check-release-branch.sh`), or when a bundled version is **lower** than in the last release of the stream (`scripts/check-version-downgrade.sh`). |
 | 2 | `generate_version` / `generate_stable_version` | Works out the version. Stable: the next patch version (or minor / major when started by hand). Others: base version + stream + date. |
-| 3 | `build_packages` | Builds the `.deb` for x86_64, arm64 and armhf with `scripts/build-local.sh`, each on a runner that can run that architecture. |
+| 3 | `build_packages` | Builds the `.deb` for x86_64, arm64 and armhf with `scripts/build-local.sh`, each on a runner that can run that architecture. Some ARM runners can not run 32-bit programs; `.github/actions/enable-arm32` then adds an emulator. |
 | 4 | `create_prerelease` | Makes a GitHub **prerelease** with the three `.deb` files and the manifests. |
 | 5 | `validate_prerelease` | **The check before publishing.** On Intel and on 64-bit ARM: installs the package that is published today, adds a plugin, upgrades to the new package, checks it, removes it, installs it again and purges it. On 32-bit ARM (in a container): installs, starts and checks it. See `test/e2e/validate-deb.sh`. |
 | 6 | `promote_to_release` | Turns the prerelease into a full release (never the "latest" one at this point). |

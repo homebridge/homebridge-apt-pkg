@@ -32,6 +32,14 @@ assert_contains "$(stage2 '.jobs.mark_latest.if')" "inputs.release_type == 'stab
 assert_contains "$(stage2 '.jobs.mark_latest.needs | join(" ")')" "validate_apt" "it waits for the check of the APT repository"
 assert_contains "$(stage2 '.jobs.mark_latest.if')" "needs.validate_apt.result == 'success'" "and only runs when that check passed"
 
+section "Stage 2: repo.homebridge.io is served from R2, so the release depends on the R2 publish"
+assert_contains "$(stage2 '.jobs.validate_apt.needs | join(" ")')" "publish_apt_r2" "the check of the APT repository waits for R2"
+assert_contains "$(stage2 '.jobs.validate_apt.if')" "needs.publish_apt_r2.result == 'success'" "and only runs when the R2 publish worked"
+R2="$WORK/r2.json"
+yaml_json "$WORKFLOWS/reusable-publish_apt_r2.yml" > "$R2"
+assert_eq "null" "$(jq -c '.jobs.publish_apt_r2["continue-on-error"]' "$R2")" "a failed R2 publish is not hidden"
+assert_eq "repo.homebridge.io" "$(jq -r '.true.workflow_call.inputs.public_host.default' "$R2")" "the live host is purged after the R2 upload"
+
 section "Stage 2: alpha, beta and legacy releases can never become the latest release"
 promote=$(stage2 '.jobs.promote_to_release.steps | map(.run // "") | join("\n")')
 assert_contains "$promote" "--prerelease=false --latest=false" "the promote step says 'not latest' in so many words"

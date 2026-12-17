@@ -124,7 +124,7 @@ jobs:
       CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-  # R2 copy of the display/clean steps above. Runs alongside S3; remove the S3 jobs at cutover.
+  # The same display/clean steps for R2, which serves repo.homebridge.io. Runs alongside S3.
   display_or_clean_apt_r2:
     name: R2 - Display or Clean ${{ inputs.stream }} Codename - ${{ inputs.cleanup == true && 'Clean' || 'Display' }}
     runs-on: ubuntu-latest
@@ -140,7 +140,7 @@ jobs:
       R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
       STREAM: ${{ inputs.stream }}
       # the host that serves the R2 bucket (the same default as reusable-publish_apt_r2.yml)
-      PUBLIC_HOST: apt-test.homebridge.io
+      PUBLIC_HOST: repo.homebridge.io
     steps:
       - uses: actions/checkout@v7
 

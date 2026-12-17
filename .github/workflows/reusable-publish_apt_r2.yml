@@ -1,8 +1,7 @@
 name: "Publish to R2 APT Repository"
 
-# Publishes a release to the Cloudflare R2 APT repository, alongside the S3 publish.
-# Fully independent of S3: when S3 is retired, only the S3 jobs are removed.
-# Failures here never fail the release (continue-on-error).
+# Publishes a release to the Cloudflare R2 APT repository, which serves repo.homebridge.io.
+# Fully independent of S3 (kept as a fallback): when S3 is retired, only the S3 jobs are removed.
 
 on:
   workflow_call:
@@ -29,7 +28,7 @@ on:
         description: "Hostname serving the R2 bucket, used for the cache purge"
         required: false
         type: string
-        default: apt-test.homebridge.io
+        default: repo.homebridge.io
     secrets:
       R2_BUCKET:
         required: true
@@ -58,10 +57,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # R2 is still a test copy of the repository, so a failure here must not fail the release.
-    # REMOVE this line on the day R2 becomes the live repository: from then on a failed
-    # publish must be seen.
-    continue-on-error: true
     env:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com

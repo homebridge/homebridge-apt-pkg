@@ -1,7 +1,6 @@
 name: "Publish to R2 APT Repository"
 
 # Publishes a release to the Cloudflare R2 APT repository, which serves repo.homebridge.io.
-# Fully independent of S3 (kept as a fallback): when S3 is retired, only the S3 jobs are removed.
 
 on:
   workflow_call:

@@ -26,7 +26,7 @@ deb/debian/             control file, systemd unit, and the scripts dpkg runs (p
 deb/opt/homebridge/     start.sh, hb-service-shim, hb-shell, source.sh ... (installed to /opt/homebridge)
 deb/etc/, deb/usr/, deb/var/           other files of the package
 repo/                   KEY.gpg and the list of URLs for the cache purge
-purge.sh, purge-cf-cache.sh, r2-apt-retention.sh   repository maintenance (run by workflows only)
+purge-cf-cache.sh, r2-apt-retention.sh   repository maintenance (run by workflows only)
 test/                   the tests
 ```
 
@@ -52,7 +52,7 @@ scripts/build-local.sh stable # build a package in Docker (a few minutes, needs 
 ```
 
 - Do **not** run `./build.sh` directly. It is made to run inside the build container.
-- Do **not** run `purge.sh`, `purge-cf-cache.sh` or `r2-apt-retention.sh`. They change the live apt repository.
+- Do **not** run `purge-cf-cache.sh` or `r2-apt-retention.sh`. They change the live apt repository.
 - `test/e2e/validate-deb.sh` installs, removes and purges the package on the machine it runs on. Only use
   it on a throw-away machine or container.
 

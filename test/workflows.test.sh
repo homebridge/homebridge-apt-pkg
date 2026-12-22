@@ -90,6 +90,10 @@ assert_eq "true" "$(clean '.jobs.display_or_clean_apt.steps | (map(.run // "" | 
   "the cache purge runs after the delete"
 assert_eq "" "$(clean '.jobs.display_or_clean_apt.steps[] | select(.run // "" | test("aws s3 rm|purge-cf-cache.sh")) | select((.if // "") | contains("inputs.cleanup == true") | not) | .name')" \
   "deleting and purging only happen when \"Erase stream\" is ticked"
+verify=$(clean '.jobs.verify_apt.steps | map(.run // "") | join("\n")')
+assert_contains "$verify" "deb-s3 verify" "the verify job checks the channel"
+assert_not_contains "$verify" "--sign" "the verify job does not write to the live index (--sign makes deb-s3 write it again)"
+assert_not_contains "$verify" "--fix-manifests" "the verify job does not repair the live index"
 assert_eq '["beta","alpha","legacy"]' "$(clean '.true.workflow_dispatch.inputs.stream.options | tojson')" "legacy can be chosen; stable can not be erased here"
 assert_not_contains "$(cat "$WORKFLOWS/display_or_clean_apt.yml")" "::Group::" "log groups use the right spelling"
 

@@ -6,6 +6,8 @@ run-name: APT Repository ${{ inputs.stream }} Codename - ${{ inputs.cleanup == t
 # Without the purge, Cloudflare keeps serving the old index, which points at files that are gone,
 # and "apt update" fails for users of that channel until the next release.
 #
+# Without "Erase stream" nothing is changed.
+#
 # Order of the jobs: verify -> display or delete -> purge the cache.
 
 on:
@@ -41,12 +43,8 @@ jobs:
       - name: Install deb-s3
         uses: ./.github/actions/install-deb-s3
 
-      - name: Import GPG Key
-        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-
+      # Read-only: lists packages that are in the index but not in the bucket. Never add --sign or
+      # --fix-manifests here: with either one, deb-s3 can write a new index to the live repository.
       - name: Verify the APT Repository
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -56,7 +54,6 @@ jobs:
           # R2 does not support the newer AWS checksum headers
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
           STREAM: ${{ inputs.stream }}
         run: |
           deb-s3 verify \
@@ -67,8 +64,7 @@ jobs:
               --s3-region=auto \
               --force-path-style \
               --access-key-id="$R2_ACCESS_KEY_ID" \
-              --secret-access-key="$R2_SECRET_ACCESS_KEY" \
-              --sign="$GPG_KEY_ID"
+              --secret-access-key="$R2_SECRET_ACCESS_KEY"
 
   display_or_clean_apt:
     name: Display or Clean ${{ inputs.stream }} Codename - ${{ inputs.cleanup == true && 'Clean' || 'Display' }}

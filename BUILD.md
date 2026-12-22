@@ -63,13 +63,11 @@ The steps run in this order. Each one only runs when the one before it worked.
 | 4 | `create_prerelease` | Makes a GitHub **prerelease** with the three `.deb` files and the manifests. |
 | 5 | `validate_prerelease` | **The check before publishing.** On Intel and on 64-bit ARM: installs the package that is published today, adds a plugin, upgrades to the new package, checks it, removes it, installs it again and purges it. On 32-bit ARM (in a container): installs, starts and checks it. See `test/e2e/validate-deb.sh`. |
 | 6 | `promote_to_release` | Turns the prerelease into a full release (never the "latest" one at this point). |
-| 7 | `publish_apt` | Uploads the packages to the S3 copy of the repository, kept as a fallback. A failure here does not stop the release. |
-| 7b | `publish_apt_r2` | Uploads the packages to the apt repository `repo.homebridge.io` (Cloudflare R2), signs the index, removes old versions and purges the cache. |
-| 8 | `purge_cloudflare_cache` | Tells Cloudflare to drop its cached index files. |
-| 9 | `validate_apt` | Installs the package from `repo.homebridge.io` on Intel and 64-bit ARM, and checks that apt serves the new version. |
-| 10 | `mark_latest` | Stable only: marks the GitHub release as "latest". |
-| 11 | `publish_to_npm` | Publishes the stub package `@homebridge/homebridge-apt-pkg` with the stream's npm tag. The Docker image and the Raspberry Pi image read the apt package version from there. |
-| 12 | `notify_discord` | Stable only: posts the release to Discord. |
+| 7 | `publish_apt_r2` | Uploads the packages to the apt repository `repo.homebridge.io` (Cloudflare R2), signs the index, removes old versions and purges the cache. |
+| 8 | `validate_apt` | Installs the package from `repo.homebridge.io` on Intel and 64-bit ARM, and checks that apt serves the new version. |
+| 9 | `mark_latest` | Stable only: marks the GitHub release as "latest". |
+| 10 | `publish_to_npm` | Publishes the stub package `@homebridge/homebridge-apt-pkg` with the stream's npm tag. The Docker image and the Raspberry Pi image read the apt package version from there. |
+| 11 | `notify_discord` | Stable only: posts the release to Discord. |
 
 What the check in step 5 looks at:
 
@@ -120,7 +118,6 @@ only if the bot changed something.
 |-------|--------------|
 | GitHub releases, stable | every release |
 | GitHub releases, alpha / beta / legacy | the newest 15 of each stream (the tags of the others are deleted too) |
-| S3 copy of the apt repository (fallback) | everything, until someone runs the `Purge Old Releases` workflow |
 | apt repository on R2 (`repo.homebridge.io`) | the newest 3 stable versions, the newest 2 of each other stream (`r2-apt-retention.sh`) |
 
 The Docker image downloads the `.deb` of one exact version from its GitHub release. So an alpha, beta
@@ -151,8 +148,7 @@ Do not change these without changing the other side too.
 | `ci.yml` | On every pull request: lint (shellcheck, hadolint, actionlint), the script tests, and a real build + install of the stable package. Uses no secret. |
 | `reusable-validate-homebridge.yml` | The install checks that Stage 1 and Stage 2 call. Can be run by hand too. |
 | `reusable-publish_apt_r2.yml` | The R2 upload that Stage 2 calls. |
-| `reusable-purge_cloudflare_cache.yml` | The cache purge that the other workflows call. Can be run by hand. |
-| `purge.yml` ("Purge Old Releases") | By hand: deletes package files older than a given version from one channel on S3 (`purge.sh`). It starts as a dry run that only lists the files. |
+| `reusable-purge_cloudflare_cache.yml` | Purges the cached apt index files at Cloudflare. Run by hand; the R2 upload purges by itself. |
 | `display_or_clean_apt.yml` | By hand: shows what the apt repository holds for a channel, or erases the beta, alpha or legacy channel. |
 | `pr-labeler.yml` | Labels a pull request by its base branch. |
 | `stale.yml` | Marks old issues as stale. |

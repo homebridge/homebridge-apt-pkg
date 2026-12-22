@@ -14,15 +14,14 @@ How a release is made, step by step, is in [`BUILD.md`](../../BUILD.md). This fi
 | File | What it does |
 |------|--------------|
 | `reusable-validate-homebridge.yml` | Installs a package and checks that it works (`test/e2e/validate-deb.sh`): before publishing from the GitHub prerelease, and after publishing from the apt repository. Uses no secret. |
-| `reusable-publish_apt_r2.yml` | Uploads a release to the R2 copy of the apt repository and removes old versions there. |
-| `reusable-purge_cloudflare_cache.yml` | Purges the cached apt index files at Cloudflare. |
+| `reusable-publish_apt_r2.yml` | Uploads a release to the apt repository (Cloudflare R2), purges the cache and removes old versions there. |
 
 ## Other workflows
 
 | File | What it does |
 |------|--------------|
 | `ci.yml` | On every pull request: lint, the script tests in `test/`, and a real build and install of the stable package. Uses no secret. |
-| `purge.yml` | By hand: deletes old package files of one channel from S3. Starts as a dry run. |
+| `reusable-purge_cloudflare_cache.yml` | By hand: purges the cached apt index files at Cloudflare. |
 | `display_or_clean_apt.yml` | By hand: shows the content of the apt repository, or erases the beta, alpha or legacy channel. |
 | `pr-labeler.yml` | Labels a pull request by its base branch (`.github/labeler.yml`). |
 | `stale.yml` | Marks old issues as stale. |

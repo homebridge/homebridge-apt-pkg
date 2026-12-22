@@ -320,58 +320,7 @@ jobs:
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest=false
           echo "Promoted prerelease to full release: $RELEASE_TAG"
 
-  # Step 4: Publish to APT repository
-  publish_apt:
-    name: Publish to APT Repository
-    needs: [promote_to_release, create_prerelease, generate_version, generate_stable_version]
-    if: always() && needs.promote_to_release.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download from GitHub Release
-        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f # v1.13
-        with:
-          tag: ${{ needs.create_prerelease.outputs.release_tag }}
-          fileName: 'homebridge*.deb'
-          out-file-path: 'repo/'
-
-      - name: Display structure of downloaded files
-        run: ls -R
-
-      - name: Import GPG Key
-        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-
-      - name: Install deb-s3
-        uses: ./.github/actions/install-deb-s3
-
-      - name: Upload to APT Repository
-        env:
-          # the keys reach the command through the environment, never as text in this file
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
-          CHANNEL: ${{ inputs.release_type }}
-        run: |
-          sudo chown -R "$USER": repo/
-          deb-s3 upload \
-            --codename="$CHANNEL" \
-            --suite="$CHANNEL" \
-            --preserve-versions \
-            --s3-region=us-west-2 \
-            --bucket repo.homebridge.io \
-            --access-key-id="$AWS_ACCESS_KEY_ID" \
-            --secret-access-key="$AWS_SECRET_ACCESS_KEY" \
-            --sign="$GPG_KEY_ID" \
-            repo/*.deb
-
-  # Step 4b: Publish to the Cloudflare R2 APT repository, in parallel with S3.
-  # This is the live repository (repo.homebridge.io). Independent of the S3 jobs.
+  # Step 4: Publish to the APT repository (repo.homebridge.io, on Cloudflare R2) and purge its cache
   publish_apt_r2:
     name: Publish to R2 APT Repository
     needs: [promote_to_release, create_prerelease, generate_version, generate_stable_version]
@@ -396,25 +345,10 @@ jobs:
       CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-  # Step 5: Purge CloudFlare cache
-  purge_cloudflare_cache:
-    name: Purge Cloudflare Cache
-    needs: [publish_apt]
-    if: always() && needs.publish_apt.result == 'success'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-purge_cloudflare_cache.yml
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-  # Step 6: Validate APT installation after publishing
+  # Step 5: Validate APT installation after publishing
   validate_apt:
     name: Validate APT Installation
-    # repo.homebridge.io is served from R2, so only the R2 publish decides. The S3 jobs are waited
-    # for, but a failure of that fallback copy does not stop the release.
-    needs: [publish_apt_r2, purge_cloudflare_cache, publish_apt, generate_version, generate_stable_version]
+    needs: [publish_apt_r2, generate_version, generate_stable_version]
     if: always() && needs.publish_apt_r2.result == 'success'
     permissions:
       contents: read
@@ -424,7 +358,7 @@ jobs:
       release_channel: ${{ inputs.release_type }}
       expected_version: ${{ needs.generate_version.outputs.version || needs.generate_stable_version.outputs.version }}
 
-  # Step 7: Publish to NPM
+  # Step 6: Publish to NPM
   publish_to_npm:
     name: Publish to NPM
     needs: [validate_apt, create_prerelease, generate_version, generate_stable_version]
@@ -467,7 +401,7 @@ jobs:
           npm publish --access public --tag "$NPM_TAG"
           echo "::notice::Published @homebridge/homebridge-apt-pkg as version $NPM_VERSION with $NPM_TAG tag"
 
-  # Step 8: Notify Discord (for stable releases only)
+  # Step 7: Notify Discord (for stable releases only)
   notify_discord:
     name: Notify Discord
     needs: [publish_to_npm, create_prerelease]
@@ -481,7 +415,7 @@ jobs:
     secrets:
       DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL_LATEST }}
 
-  # Step 9: Mark a stable release as "latest" on GitHub, once it can be installed from the APT repository.
+  # Step 8: Mark a stable release as "latest" on GitHub, once it can be installed from the APT repository.
   # README.md sends manual installers to the "latest" release page.
   # The "always()" matters: the alpha/beta version job is skipped on a stable run, and without
   # "always()" GitHub then skips this job too (that is how "latest" got stuck on v1.7.12).

@@ -17,7 +17,7 @@
   "homepage": "https://github.com/homebridge/homebridge-apt-pkg#readme",
   "private": false,
   "dependencies": {
-    "@homebridge-plugins/homebridge-updater": "3.1.16",
+    "@homebridge-plugins/homebridge-updater": "3.2.0",
     "homebridge": "2.6.0",
     "homebridge-config-ui-x": "5.31.1-beta.0",
     "node": "26.15.1"

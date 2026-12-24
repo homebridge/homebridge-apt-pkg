@@ -19,7 +19,7 @@
   "dependencies": {
     "@homebridge-plugins/homebridge-updater": "3.2.0",
     "homebridge": "2.6.0",
-    "homebridge-config-ui-x": "5.31.1-beta.0",
+    "homebridge-config-ui-x": "5.31.1-beta.2",
     "node": "22.24.0"
   }
 }

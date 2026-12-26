@@ -87,6 +87,16 @@ This will upgrade all related components managed by this package.
 
 ⚠️ Your configuration files and plugins are stored in /var/lib/homebridge and will not be affected by updates.
 
+The update stops Homebridge for a short time, so these commands can not be run in the Homebridge UI Terminal. Use SSH, or start the update job of this package. It does the same, and keeps running while Homebridge is stopped:
+
+```bash
+systemctl start --no-block homebridge-package-update.service
+```
+
+* The Homebridge service user is allowed to start this job (and no other), so this command also works in the Homebridge UI Terminal. This needs polkit 0.106 or newer (Debian 12, Ubuntu 23.04 and newer).
+* The result is in `/var/lib/homebridge-package-update/status.json`, and the output of `apt` in `update.log` next to it.
+* A package that is on hold (`sudo apt-mark hold homebridge`) is not updated.
+
 ### Downgrading to a previous release
 
 Downgrading will return NodeJS, Homebridge and the Homebridge UI to the version bundled within the apt package. You can view the release manifest of older versions from this page on GitHub - https://github.com/homebridge/homebridge-apt-pkg/releases

@@ -236,6 +236,15 @@ check_owners() {
       die "the service user can write to /opt/homebridge/$file"
     fi
   done
+  # the service user may start this one, and it runs as root (packages from before it do not have it)
+  if [ -e /usr/lib/homebridge/package-update ]; then
+    for file in /usr/lib/homebridge /usr/lib/homebridge/package-update; do
+      [ "$(stat -c %U "$file")" = "root" ] || die "$file does not belong to root"
+      if runuser -u homebridge -- test -w "$file"; then
+        die "the service user can write to $file"
+      fi
+    done
+  fi
   pass "the scripts that root runs belong to root, and the service user can not change them"
   runuser -u homebridge -- test -w "$STORAGE" || die "the service user can not write to $STORAGE"
   runuser -u homebridge -- test -w /opt/homebridge/lib/node_modules || die "the service user can not update the UI in /opt/homebridge/lib"
@@ -392,6 +401,7 @@ if [ "$LIFECYCLE" = "1" ]; then
   }
   [ ! -e "$STORAGE" ] || die "$STORAGE is still there after a purge"
   [ ! -e /var/lib/homebridge-apt-pkg ] || die "/var/lib/homebridge-apt-pkg is still there after a purge"
+  [ ! -e /var/lib/homebridge-package-update ] || die "/var/lib/homebridge-package-update is still there after a purge"
   [ ! -e /opt/homebridge ] || die "/opt/homebridge is still there after a purge"
   pass "the storage folder and the program files are gone"
 else

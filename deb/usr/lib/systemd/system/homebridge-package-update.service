@@ -1,0 +1,13 @@
+# Updates the homebridge package. Nothing starts this by itself: it is started on request, by an
+# admin or by the Homebridge UI ("systemctl start --no-block homebridge-package-update.service").
+#
+# It has no [Install] section, and it must never be stopped or restarted by the package's own
+# scripts: it is the one that runs them.
+[Unit]
+Description=Update the Homebridge package
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/homebridge/package-update

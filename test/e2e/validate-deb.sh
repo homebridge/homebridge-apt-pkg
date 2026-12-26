@@ -395,6 +395,11 @@ if [ "$LIFECYCLE" = "1" ]; then
 
   step "Purging the package (apt-get purge)"
   have_systemd || stop_service
+  # The update job makes this folder when it runs, and it did not run here.
+  if [ -e /usr/lib/homebridge/package-update ]; then
+    mkdir -p /var/lib/homebridge-package-update
+    echo '{}' > /var/lib/homebridge-package-update/status.json
+  fi
   apt-get purge -y homebridge > /tmp/apt-purge.log 2>&1 || {
     tail -n 20 /tmp/apt-purge.log
     die "apt-get purge failed"

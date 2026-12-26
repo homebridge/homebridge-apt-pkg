@@ -64,7 +64,7 @@ candidate_version() { apt-cache policy homebridge | awk '$1 == "Candidate:" { pr
 # Everything is in a function: bash then reads the whole file before it starts, so it does not
 # matter that the update replaces this file while it runs.
 main() {
-  local was_running=0
+  local was_running=0 lists_complete=1 hint="" reinstall=()
 
   mkdir -p "$RESULT_DIR"
   chmod 755 "$RESULT_DIR"
@@ -83,30 +83,47 @@ main() {
   fi
 
   echo "Looking for a newer package..."
-  apt-get update \
-    || finish failed "The package lists could not be updated. Is the network up?" 1
+  # Error-Mode=any: without it, apt says all is well when a server could not be reached, and goes on
+  # with the old list. A problem with some other repository must not block the update, so this only
+  # matters when no newer package is found, or when the update fails.
+  if ! apt-get update -o APT::Update::Error-Mode=any; then
+    lists_complete=0
+    hint=" Not all package lists could be updated. Is the network up?"
+  fi
 
   TO_VERSION=$(candidate_version)
   if [ -z "$TO_VERSION" ] || [ "$TO_VERSION" = "(none)" ]; then
     TO_VERSION=""
-    finish failed "The apt repositories of this system do not offer the homebridge package." 1
+    finish failed "The apt repositories of this system do not offer the homebridge package.$hint" 1
   fi
-  if [ "$TO_VERSION" = "$FROM_VERSION" ]; then
+  # An update that was cut off can leave the new version there, but not set up. Then go on: apt
+  # finishes it.
+  if [ "$TO_VERSION" = "$FROM_VERSION" ] && [ "$(package_state)" = "install installed" ]; then
+    [ "$lists_complete" = "1" ] || finish failed "Could not look for a newer package.$hint" 1
     finish up-to-date "The homebridge package is already the newest version." 0
   fi
   write_status running "Updating the homebridge package."
 
   systemctl is-active --quiet homebridge.service && was_running=1
+  # An earlier update was cut off. Homebridge is stopped then, but not because the admin wanted that.
+  # apt refuses to do anything until dpkg has finished its own work. The files can be a mix of two
+  # versions, so the package must be installed again, also when the version is already the new one.
+  if [ "$(package_state)" != "install installed" ]; then
+    systemctl is-enabled --quiet homebridge.service && was_running=1
+    echo "Finishing an earlier update that was cut off..."
+    dpkg --force-confdef --force-confold --configure -a
+    reinstall=(--reinstall)
+  fi
 
   # --only-upgrade: never installs the package when it was removed.
   # --no-remove:    stops when apt would have to remove something else.
   # --force-conf*:  keep settings files the admin changed. dpkg can not ask here.
   # Lock::Timeout:  another apt may be running (automatic updates): wait for it.
-  if ! apt-get install -y --only-upgrade --no-remove \
+  if ! apt-get install -y --only-upgrade --no-remove "${reinstall[@]}" \
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
     -o DPkg::Lock::Timeout=300 homebridge; then
     start_again "$was_running"
-    finish failed "apt could not update the homebridge package." 1
+    finish failed "apt could not update the homebridge package.$hint" 1
   fi
 
   if [ "$(installed_version)" != "$TO_VERSION" ] || [ "$(package_state)" != "install installed" ]; then
@@ -114,7 +131,7 @@ main() {
     finish failed "The homebridge package was not updated to version $TO_VERSION." 1
   fi
 
-  start_again "$was_running" \
+  { start_again "$was_running" && keeps_running "$was_running"; } \
     || finish failed "The homebridge package was updated, but the Homebridge service does not run. To see why: journalctl -u homebridge -n 50" 1
   finish success "The homebridge package was updated." 0
 }
@@ -126,6 +143,28 @@ start_again() {
   systemctl is-active --quiet homebridge.service && return 0
   echo "Starting Homebridge service..."
   systemctl start homebridge.service
+}
+
+# keeps_running <1 if the service ran before>: "systemctl start" also works when Homebridge stops
+# again right away, and systemd then tries again for ever. So wait until the same process has run
+# for 15 seconds. Gives up after 90 seconds.
+keeps_running() {
+  local pid last_pid="" same=0 i
+  [ "$1" = "1" ] || return 0
+  for ((i = 0; i < 90; i++)); do
+    pid=""
+    systemctl is-active --quiet homebridge.service \
+      && pid=$(systemctl show --property MainPID --value homebridge.service)
+    if [ -n "$pid" ] && [ "$pid" = "$last_pid" ]; then
+      same=$((same + 1))
+    else
+      same=0
+    fi
+    [ "$same" -ge 15 ] && return 0
+    last_pid="$pid"
+    sleep 1
+  done
+  return 1
 }
 
 main

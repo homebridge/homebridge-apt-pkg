@@ -15,6 +15,9 @@ RESULT() { printf '%s\n' "$ROOT/var/lib/homebridge-package-update"; }
 LOG() { cat "$(RESULT)/update.log"; }
 
 fake_systemctl
+fake dpkg
+# "Keeps running" is checked once a second. Do not really wait for it.
+fake_script sleep <<< '#!/bin/sh'
 
 # The version and state of the package are files, so that the fake apt-get can change them.
 fake_script dpkg-query << 'EOS'
@@ -29,6 +32,7 @@ fake_script apt-cache << 'EOS'
 printf 'homebridge:\n  Installed: x\n  Candidate: %s\n  Version table:\n' "$(cat "$ROOT/pkg-candidate")"
 EOS
 #   FAKE_APT_FAILS="update"    that apt-get command fails (default: none)
+#   FAKE_APT_FINISHES=1        "install" also finishes a package that was not set up yet
 #   FAKE_APT_NO_CHANGE=1       "install" works, but the version stays the same
 #   FAKE_APT_KILLS_JOB=1       "install" sends a stop signal to the job
 fake_script apt-get << 'EOS'
@@ -38,6 +42,7 @@ cp "$ROOT/var/lib/homebridge-package-update/status.json" "$ROOT/status-during-$1
 [ "${FAKE_APT_KILLS_JOB:-0}" = "1" ] && [ "$1" = "install" ] && kill -TERM "$PPID"
 [ "$1" = "${FAKE_APT_FAILS:-}" ] && { echo "E: apt says no"; exit 100; }
 [ "$1" = "install" ] && [ "${FAKE_APT_NO_CHANGE:-0}" = "0" ] && cp "$ROOT/pkg-candidate" "$ROOT/pkg-version"
+[ "$1" = "install" ] && [ "${FAKE_APT_FINISHES:-0}" = "1" ] && printf 'install installed' > "$ROOT/pkg-state"
 exit 0
 EOS
 
@@ -64,6 +69,8 @@ assert_contains "$log" "--force-confold" "settings files the admin changed are k
 assert_not_contains "$log" "allow-change-held-packages" "a hold is never overruled"
 assert_not_contains "$log" "allow-downgrades" "an older package is never installed"
 assert_not_contains "$log" "[systemctl] start" "the service already runs, so it is not started"
+assert_not_contains "$log" "[dpkg]" "nothing has to be repaired"
+assert_not_contains "$log" "--reinstall" "or installed again"
 
 section "no newer package"
 system same 2.0.31 2.0.31
@@ -80,11 +87,27 @@ assert_json "$(RESULT)/status.json" '.state == "held" and (.message | contains("
 assert_not_contains "$(stublog)" "[apt-get]" "apt is not run"
 
 section "no network"
-system offline 2.0.31 2.0.32
+system offline 2.0.31 2.0.31
 FAKE_APT_FAILS=update run_job
 assert_eq 1 "$STATUS" "exit code 1"
-assert_json "$(RESULT)/status.json" '.state == "failed" and (.message | contains("network"))' "the result says failed"
+assert_json "$(RESULT)/status.json" '.state == "failed" and (.message | contains("network"))' "it does not say up-to-date, because it could not look"
+assert_contains "$(stublog)" "Error-Mode=any" "apt is told to report a server that can not be reached"
 assert_not_contains "$(stublog)" "[apt-get] install" "nothing is installed"
+
+section "another apt repository has a problem, and there is a newer package"
+system other-repo 2.0.31 2.0.32
+FAKE_APT_FAILS=update run_job
+assert_json "$(RESULT)/status.json" '.state == "success"' "the package is still updated"
+
+section "an earlier update was cut off: the new version is there, but not set up"
+system half-done 2.0.32 2.0.32 "install unpacked"
+FAKE_ACTIVE=0 FAKE_APT_FINISHES=1 run_job
+assert_contains "$(stublog)" "--configure -a" "dpkg finishes its own work, or apt refuses to start"
+assert_contains "$(stublog)" "--no-remove --reinstall" "apt installs the package again: its files can be a mix"
+assert_contains "$(stublog)" "[systemctl] start homebridge.service" "Homebridge is started again"
+system half-done-fails 2.0.32 2.0.32 "install half-configured"
+run_job
+assert_json "$(RESULT)/status.json" '.state == "failed"' "when apt can not finish it, the result does not say up-to-date"
 
 section "the package is not in the apt repositories (installed from a file)"
 system no-repo 2.0.31 "(none)"
@@ -105,22 +128,30 @@ FAKE_APT_NO_CHANGE=1 run_job
 assert_json "$(RESULT)/status.json" '.state == "failed" and (.message | contains("2.0.32"))' "the result says failed"
 
 section "Homebridge does not run after the update"
-system not-running 2.0.31 2.0.32
-# active before the update, and not after it
+# Active before the update, and after it only once it was started.
+#   FAKE_START_STATUS=1    it can not be started
+#   FAKE_CRASHES=1         it starts, but stops right away: a new process every time
 fake_script systemctl << 'EOS'
 #!/bin/sh
 echo "[systemctl] $*" >> "$STUBLOG"
 case "$1" in
-  is-active) [ "$(cat "$ROOT/pkg-version")" = "2.0.31" ] ;;
-  start) exit "${FAKE_START_STATUS:-0}" ;;
+  is-active) [ "$(cat "$ROOT/pkg-version")" = "2.0.31" ] || [ -e "$ROOT/started" ] ;;
+  start) [ "${FAKE_START_STATUS:-0}" = "0" ] && touch "$ROOT/started" ;;
+  show)
+    [ "${FAKE_CRASHES:-0}" = "1" ] && echo x >> "$ROOT/started"
+    echo "10$(wc -l < "$ROOT/started")" ;;
 esac
 EOS
+system not-running 2.0.31 2.0.32
 run_job
 assert_contains "$(stublog)" "[systemctl] start homebridge.service" "it is started"
 assert_json "$(RESULT)/status.json" '.state == "success"' "the result says success"
 system not-starting 2.0.31 2.0.32
 FAKE_START_STATUS=1 run_job
 assert_json "$(RESULT)/status.json" '.state == "failed" and (.message | contains("does not run"))' "when it can not be started, the result says so"
+system crashing 2.0.31 2.0.32
+FAKE_CRASHES=1 run_job
+assert_json "$(RESULT)/status.json" '.state == "failed" and (.message | contains("does not run"))' "when it stops again right away, the result says so"
 fake_systemctl
 
 section "the admin had stopped Homebridge"

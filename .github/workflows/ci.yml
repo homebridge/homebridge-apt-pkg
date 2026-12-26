@@ -37,8 +37,8 @@ jobs:
         run: ./test/lint.sh
 
       - name: Lint the build image (hadolint)
-        # hadolint 2.15.1, pinned by digest
-        run: docker run --rm -i hadolint/hadolint@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d < build/Dockerfile
+        # hadolint 2.17.0, pinned by digest
+        run: docker run --rm -i hadolint/hadolint@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569 < build/Dockerfile
 
       - name: Lint the workflows (actionlint)
         # actionlint 1.7.12, pinned by digest

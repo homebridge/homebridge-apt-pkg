@@ -101,10 +101,16 @@ assert_json "$(RESULT)/status.json" '.state == "success"' "the package is still 
 
 section "an earlier update was cut off: the new version is there, but not set up"
 system half-done 2.0.32 2.0.32 "install unpacked"
+mkdir -p "$ROOT/var/lib/homebridge-apt-pkg"
+touch "$ROOT/var/lib/homebridge-apt-pkg/was-running"
 FAKE_ACTIVE=0 FAKE_APT_FINISHES=1 run_job
 assert_contains "$(stublog)" "--configure -a" "dpkg finishes its own work, or apt refuses to start"
 assert_contains "$(stublog)" "--no-remove --reinstall" "apt installs the package again: its files can be a mix"
 assert_contains "$(stublog)" "[systemctl] start homebridge.service" "Homebridge is started again"
+system half-done-stopped 2.0.32 2.0.32 "install unpacked"
+FAKE_ACTIVE=0 FAKE_APT_FINISHES=1 run_job
+assert_json "$(RESULT)/status.json" '.state == "success"' "when the admin had stopped Homebridge, the package is repaired too"
+assert_not_contains "$(stublog)" "[systemctl] start" "and Homebridge stays stopped"
 system half-done-fails 2.0.32 2.0.32 "install half-configured"
 run_job
 assert_json "$(RESULT)/status.json" '.state == "failed"' "when apt can not finish it, the result does not say up-to-date"

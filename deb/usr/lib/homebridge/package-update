@@ -105,11 +105,13 @@ main() {
   write_status running "Updating the homebridge package."
 
   systemctl is-active --quiet homebridge.service && was_running=1
-  # An earlier update was cut off. Homebridge is stopped then, but not because the admin wanted that.
+  # An earlier update was cut off, so Homebridge is stopped now. "preinst" left a note if it was
+  # running before that. Without the note the admin had stopped it, and it must stay stopped. Look
+  # before dpkg runs: "postinst" deletes the note.
   # apt refuses to do anything until dpkg has finished its own work. The files can be a mix of two
   # versions, so the package must be installed again, also when the version is already the new one.
   if [ "$(package_state)" != "install installed" ]; then
-    systemctl is-enabled --quiet homebridge.service && was_running=1
+    [ -e /var/lib/homebridge-apt-pkg/was-running ] && was_running=1
     echo "Finishing an earlier update that was cut off..."
     dpkg --force-confdef --force-confold --configure -a
     reinstall=(--reinstall)

@@ -93,9 +93,21 @@ The update stops Homebridge for a short time, so these commands can not be run i
 systemctl start --no-block homebridge-package-update.service
 ```
 
-* The Homebridge service user is allowed to start this job (and no other), so this command also works in the Homebridge UI Terminal. This needs polkit 0.106 or newer (Debian 12, Ubuntu 23.04 and newer).
+* The Homebridge service user is allowed to start this job, so this command also works in the Homebridge UI Terminal. This needs polkit 0.106 or newer (Debian 12, Ubuntu 23.04 and newer).
 * The result is in `/var/lib/homebridge-package-update/status.json`, and the output of `apt` in `update.log` next to it.
 * A package that is on hold (`sudo apt-mark hold homebridge`) is not updated.
+
+### Changing to another channel
+
+This sets the channel (`stable`, `beta` or `alpha`) that the updates come from. The Homebridge service user is allowed to start this job too:
+
+```bash
+systemctl start homebridge-package-channel@beta.service
+```
+
+* It changes only the channel in `/etc/apt/sources.list.d/homebridge.list`. It does not install anything, so update the package after it.
+* apt does not go back to an older version. For example, after a change from `beta` to `stable`, the package stays the same until there is a stable version that is newer than your beta version.
+* `legacy` can not be chosen this way. See "Legacy Builds" below.
 
 ### Downgrading to a previous release
 

@@ -236,9 +236,9 @@ check_owners() {
       die "the service user can write to /opt/homebridge/$file"
     fi
   done
-  # the service user may start this one, and it runs as root (packages from before it do not have it)
+  # the service user may start these, and they run as root (packages from before them do not have them)
   if [ -e /usr/lib/homebridge/package-update ]; then
-    for file in /usr/lib/homebridge /usr/lib/homebridge/package-update; do
+    for file in /usr/lib/homebridge /usr/lib/homebridge/*; do
       [ "$(stat -c %U "$file")" = "root" ] || die "$file does not belong to root"
       if runuser -u homebridge -- test -w "$file"; then
         die "the service user can write to $file"

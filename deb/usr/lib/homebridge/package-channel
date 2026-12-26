@@ -1,0 +1,56 @@
+#!/bin/bash
+
+# Sets the channel that updates of the "homebridge" apt package come from:
+#
+#   package-channel stable|beta|alpha
+#
+# It is run as root by homebridge-package-channel@<channel>.service. It only changes the apt
+# setting, and that takes no time. It does not install anything: package-update does that.
+#
+# The service user may start this job (see /usr/share/polkit-1/rules.d/homebridge.rules), so:
+# - it only takes one of the three words above, and reads nothing the service user can write to;
+# - this file is in /usr/lib/homebridge, which belongs to root. Do not move it to /opt/homebridge.
+#
+# "legacy" is left out on purpose. It has Homebridge 1.x, but its version sorts after beta and
+# alpha (2.0.32~legacy > 2.0.32~beta), so apt would install it over a newer Homebridge.
+# A system that is on legacy can leave it.
+
+SOURCE=/etc/apt/sources.list.d/homebridge.list
+# apt says nothing about a file with this ending, if a power cut leaves it behind
+NEW_SOURCE="$SOURCE.dpkg-new"
+
+# The line from the install instructions. Group 2 is the channel. A line that is turned off
+# starts with "#", so it does not match.
+SOURCE_LINE='^(deb [^#]*https?://repo\.homebridge\.io/? +)([a-z]+)( +main\b)'
+
+die() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+main() {
+  local channel="$1" lines
+
+  case "$channel" in
+    stable | beta | alpha) ;;
+    *) die "the channel must be stable, beta or alpha." ;;
+  esac
+
+  [ -f "$SOURCE" ] || die "$SOURCE does not exist, so the channel is set somewhere else. It was not changed."
+  # More than one line: apt takes the highest version of all of them, so it is not clear what to change.
+  lines=$(grep -cE "$SOURCE_LINE" "$SOURCE")
+  [ "$lines" = "1" ] || die "$SOURCE has $lines lines for repo.homebridge.io, and not one. The channel was not changed."
+
+  # Write a new file and swap it in, so that apt never sees half a file.
+  { cp -p "$SOURCE" "$NEW_SOURCE" \
+    && sed -i -E "s|$SOURCE_LINE|\1$channel\3|" "$NEW_SOURCE" \
+    && sync "$NEW_SOURCE" \
+    && mv -f "$NEW_SOURCE" "$SOURCE"; } \
+    || {
+      rm -f "$NEW_SOURCE"
+      die "could not write $SOURCE. The channel was not changed."
+    }
+  echo "Updates of the homebridge package now come from the $channel channel."
+}
+
+main "$@"

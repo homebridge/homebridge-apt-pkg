@@ -5,9 +5,20 @@ polkit.addRule(function(action, subject) {
         return polkit.Result.YES;
     }
 
-    // Homebridge may start the job that updates its own package. Only this one, and only "start".
+    // Homebridge may start the job that updates its own package. Only "start".
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
         action.lookup("unit") == "homebridge-package-update.service" &&
+        action.lookup("verb") == "start" &&
+        subject.isInGroup("homebridge")) {
+        return polkit.Result.YES;
+    }
+
+    // Homebridge may also choose the channel that those updates come from. Not "legacy": it has
+    // Homebridge 1.x, but apt sees it as newer than beta and alpha.
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        ["homebridge-package-channel@stable.service",
+         "homebridge-package-channel@beta.service",
+         "homebridge-package-channel@alpha.service"].indexOf(action.lookup("unit")) != -1 &&
         action.lookup("verb") == "start" &&
         subject.isInGroup("homebridge")) {
         return polkit.Result.YES;

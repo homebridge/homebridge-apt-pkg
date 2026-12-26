@@ -42,6 +42,26 @@ deb https://example.com stable main
 deb [arch=arm64] http://repo.homebridge.io/  beta  main # stable main" "$(cat "$(SOURCE)")" "comments, options and other repositories are not touched"
 assert_eq 640 "$(stat -c %a "$(SOURCE)")" "the file keeps its rights"
 
+section "tabs and extra spaces, which apt accepts too"
+system tabs "$(printf '  deb\t[arch=arm64]\thttps://repo.homebridge.io\tstable\tmain')"
+run_job beta
+assert_eq 0 "$STATUS" "exit code 0"
+assert_eq "$(printf '  deb\t[arch=arm64]\thttps://repo.homebridge.io\tbeta\tmain')" "$(cat "$(SOURCE)")" "only the channel is changed"
+
+section "two changes at the same moment"
+system same-moment "$(line stable)"
+# the second one runs from start to end while the first one is half-way
+fake_script sync << 'EOS'
+#!/bin/sh
+[ -n "${SECOND:-}" ] || SECOND=1 "$RUN_WITH" "$RUN_JOB" alpha
+EOS
+RUN_WITH="$BASH" RUN_JOB="$JOB" run_job beta
+rm "$FAKEBIN/sync"
+assert_eq 0 "$STATUS" "the first one does not fail"
+assert_contains "$OUT" "come from the alpha channel" "and neither does the second one"
+assert_eq "$(line beta)" "$(cat "$(SOURCE)")" "the one that ends last sets its own channel"
+assert_eq "homebridge.list" "$(ls "$ROOT/etc/apt/sources.list.d")" "no other file is left behind"
+
 section "a channel that can not be chosen"
 for channel in legacy test "" "beta main" "beta/;id" ../beta; do
   system wrong "$(line stable)"
@@ -58,6 +78,18 @@ run_job alpha
 assert_eq 1 "$STATUS" "two lines: exit code 1"
 assert_contains "$OUT" "has 2 lines" "it says why"
 assert_eq "$before" "$(cat "$(SOURCE)")" "nothing is changed"
+for second in '\tdeb\thttps://repo.homebridge.io\tbeta\tmain' 'deb "https://repo.homebridge.io" beta main'; do
+  system two-forms "$(line stable)
+$(printf '%b' "$second")"
+  before=$(cat "$(SOURCE)")
+  run_job alpha
+  assert_eq 1 "$STATUS" "a second line in another form: exit code 1"
+  assert_eq "$before" "$(cat "$(SOURCE)")" "nothing is changed"
+done
+system other-form 'deb "https://repo.homebridge.io" stable main'
+run_job beta
+assert_eq 1 "$STATUS" "one line, in a form this script does not know: exit code 1"
+assert_contains "$OUT" "not changed" "it does not say that it worked"
 system none "# $(line stable)"
 run_job beta
 assert_eq 1 "$STATUS" "only a line that is turned off: exit code 1"

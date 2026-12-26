@@ -16,12 +16,12 @@
 # A system that is on legacy can leave it.
 
 SOURCE=/etc/apt/sources.list.d/homebridge.list
-# apt says nothing about a file with this ending, if a power cut leaves it behind
-NEW_SOURCE="$SOURCE.dpkg-new"
 
-# The line from the install instructions. Group 2 is the channel. A line that is turned off
-# starts with "#", so it does not match.
-SOURCE_LINE='^(deb [^#]*https?://repo\.homebridge\.io/? +)([a-z]+)( +main\b)'
+# Every line for the Homebridge repository, in any form that apt accepts. A line that is turned
+# off starts with "#", so it does not match.
+ANY_LINE='^[[:space:]]*deb[[:space:]][^#]*repo\.homebridge\.io'
+# The line from the install instructions, with any spaces or tabs. Group 2 is the channel.
+SOURCE_LINE='^([[:space:]]*deb[[:space:]][^#]*https?://repo\.homebridge\.io/?[[:space:]]+)([a-z]+)([[:space:]]+main\b)'
 
 die() {
   echo "ERROR: $*" >&2
@@ -29,7 +29,7 @@ die() {
 }
 
 main() {
-  local channel="$1" lines
+  local channel="$1" lines new_source
 
   case "$channel" in
     stable | beta | alpha) ;;
@@ -38,16 +38,21 @@ main() {
 
   [ -f "$SOURCE" ] || die "$SOURCE does not exist, so the channel is set somewhere else. It was not changed."
   # More than one line: apt takes the highest version of all of them, so it is not clear what to change.
-  lines=$(grep -cE "$SOURCE_LINE" "$SOURCE")
+  lines=$(grep -ciE "$ANY_LINE" "$SOURCE")
   [ "$lines" = "1" ] || die "$SOURCE has $lines lines for repo.homebridge.io, and not one. The channel was not changed."
+  grep -qE "$SOURCE_LINE" "$SOURCE" \
+    || die "the line for repo.homebridge.io in $SOURCE is not in the usual form. The channel was not changed."
 
-  # Write a new file and swap it in, so that apt never sees half a file.
-  { cp -p "$SOURCE" "$NEW_SOURCE" \
-    && sed -i -E "s|$SOURCE_LINE|\1$channel\3|" "$NEW_SOURCE" \
-    && sync "$NEW_SOURCE" \
-    && mv -f "$NEW_SOURCE" "$SOURCE"; } \
+  # Write a new file and swap it in, so that apt never sees half a file. Each run has a file of its
+  # own, because the jobs for two channels can run at the same moment. apt says nothing about a file
+  # with this ending, if a power cut leaves it behind.
+  new_source=$(mktemp "$SOURCE.XXXXXX.dpkg-new") || die "could not write next to $SOURCE. The channel was not changed."
+  { cp -p "$SOURCE" "$new_source" \
+    && sed -i -E "s|$SOURCE_LINE|\1$channel\3|" "$new_source" \
+    && sync "$new_source" \
+    && mv -f "$new_source" "$SOURCE"; } \
     || {
-      rm -f "$NEW_SOURCE"
+      rm -f "$new_source"
       die "could not write $SOURCE. The channel was not changed."
     }
   echo "Updates of the homebridge package now come from the $channel channel."

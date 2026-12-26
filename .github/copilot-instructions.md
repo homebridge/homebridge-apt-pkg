@@ -39,6 +39,8 @@ On an installed system:
 /usr/local/bin/hb-service, /usr/local/bin/hb-shell   links into /opt/homebridge
 /lib/systemd/system/homebridge.service
 /etc/hb-service/homebridge/prestart.d/   scripts that run as root before each start
+/usr/lib/homebridge/package-update       updates the package, run by homebridge-package-update.service (root only)
+/var/lib/homebridge-package-update/      the result and the log of the last such update
 /var/lib/homebridge-apt-pkg/             files the package scripts hand to each other (root only)
 ```
 

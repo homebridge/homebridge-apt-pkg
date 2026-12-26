@@ -49,12 +49,14 @@ echo '{"dependencies":{"homebridge":"2.5.0"}}' > "$(STORAGE)/package.json"
 run_in "$ROOT/cwd" "$BASH" "$PRERM" upgrade 2.0.27
 assert_missing "$(STATE)/package.json.saved" "prerm upgrade saves nothing (preinst does that)"
 
-section "purge: the saved list is deleted too"
+section "purge: the saved list and the result of the last package update are deleted too"
 sandbox_new purge
-mkdir -p "$(STATE)"
+mkdir -p "$(STATE)" "$ROOT/var/lib/homebridge-package-update"
 echo '{}' > "$(STATE)/package.json.saved"
+echo '{}' > "$ROOT/var/lib/homebridge-package-update/status.json"
 run_in "$ROOT/cwd" "$BASH" "$POSTRM" purge
 assert_missing "$(STATE)" "/var/lib/homebridge-apt-pkg is gone"
+assert_missing "$ROOT/var/lib/homebridge-package-update" "/var/lib/homebridge-package-update is gone"
 assert_missing "$(STORAGE)" "/var/lib/homebridge is gone"
 
 finish

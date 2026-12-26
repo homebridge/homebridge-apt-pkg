@@ -124,6 +124,7 @@ fake_script() {
 #   FAKE_ENABLED=0  "is-enabled" says no                           (default: yes)
 #   FAKE_SYSTEMCTL_FAILS="restart enable"   these commands fail   (default: none)
 #   FAKE_SERVICE_USER=pi   "show -p User" prints this user        (default: prints nothing)
+#   FAKE_MAIN_PID=100      "show --property MainPID" prints this      (default: 100)
 fake_systemctl() {
   fake_script systemctl << 'EOF'
 #!/bin/sh
@@ -131,7 +132,12 @@ echo "[systemctl] $*" >> "$STUBLOG"
 case "$1" in
   is-active) [ "${FAKE_ACTIVE:-1}" = "1" ] ;;
   is-enabled) [ "${FAKE_ENABLED:-1}" = "1" ] ;;
-  show) echo "${FAKE_SERVICE_USER:-}" ;;
+  show)
+    case "$*" in
+      *MainPID*) echo "${FAKE_MAIN_PID:-100}" ;;
+      *) echo "${FAKE_SERVICE_USER:-}" ;;
+    esac
+    ;;
   *)
     for failing in ${FAKE_SYSTEMCTL_FAILS:-}; do
       [ "$1" = "$failing" ] && exit 1

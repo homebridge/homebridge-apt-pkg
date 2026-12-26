@@ -3,5 +3,6 @@ var/lib/polkit-1/localauthority/10-vendor.d/homebridge.pkla var/lib/polkit-1/loc
 usr/share/polkit-1/rules.d/homebridge.rules usr/share/polkit-1/rules.d
 usr/lib/homebridge usr/lib
 usr/lib/systemd/system/homebridge-package-update.service usr/lib/systemd/system
+usr/lib/systemd/system/homebridge-package-channel@.service usr/lib/systemd/system
 opt/homebridge opt
 etc/hb-service etc

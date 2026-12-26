@@ -1,0 +1,9 @@
+# Sets the channel that updates of the homebridge package come from. The word after the "@" is the
+# channel. Nothing starts this by itself: it is started on request, by an admin or by the
+# Homebridge UI ("systemctl start homebridge-package-channel@beta.service").
+[Unit]
+Description=Set the channel of the Homebridge package to %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/homebridge/package-channel %i

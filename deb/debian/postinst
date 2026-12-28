@@ -142,8 +142,10 @@ fi
 if [ "$1" = "configure" ]; then
   echo "Running post-install steps..."
 
-  # add user to default groups if running on raspbian
-  if [ -f /usr/bin/raspi-config ]; then
+  # on first install only (or the first install after a remove): add user to default groups if
+  # running on raspbian. Not on an upgrade: the user keeps the groups it has, and a group that
+  # the admin took away is not given back.
+  if [ "$FRESH_INSTALL" = "1" ] && [ -f /usr/bin/raspi-config ]; then
     for groupName in udio bluetooth dialout gpio video input i2c spi audio render; do
       usermod -a -G "$groupName" homebridge 2> /dev/null
     done

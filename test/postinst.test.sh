@@ -94,4 +94,33 @@ run_in "$ROOT/cwd" "$BASH" "$POSTINST" configure 2.0.25
 assert_json "$(LIST)" '.dependencies == {"homebridge":"2.5.0","@homebridge-plugins/homebridge-plugin-update-check":"3.0.7"}' \
   "the plugin stays in the list"
 
+# on_raspberry_pi: the postinst takes the machine for a Raspberry Pi when this file exists
+on_raspberry_pi() { touch "$ROOT/usr/bin/raspi-config"; }
+
+section "first install on a Raspberry Pi: the user is added to the hardware groups"
+sandbox_new groups-first
+on_raspberry_pi
+run_in "$ROOT/cwd" "$BASH" "$POSTINST" configure
+assert_contains "$(stublog)" "[usermod] -a -G gpio homebridge" "gpio"
+assert_contains "$(stublog)" "[usermod] -a -G bluetooth homebridge" "bluetooth"
+
+section "upgrade on a Raspberry Pi: a group the admin took away is not given back"
+sandbox_new groups-upgrade
+on_raspberry_pi
+run_in "$ROOT/cwd" "$BASH" "$POSTINST" configure 2.0.25
+assert_not_contains "$(stublog)" "[usermod] -a -G" "no group is added"
+
+section "install after a remove on a Raspberry Pi: the groups are added again"
+sandbox_new groups-after-remove
+on_raspberry_pi
+mkdir -p "$(STATE)"
+touch "$(STATE)/removed"
+run_in "$ROOT/cwd" "$BASH" "$POSTINST" configure 2.0.25
+assert_contains "$(stublog)" "[usermod] -a -G gpio homebridge" "gpio"
+
+section "first install on another machine: no hardware groups"
+sandbox_new groups-not-a-pi
+run_in "$ROOT/cwd" "$BASH" "$POSTINST" configure
+assert_not_contains "$(stublog)" "[usermod] -a -G" "no group is added"
+
 finish

@@ -231,6 +231,18 @@ plugins() {
 # stublog: what the fake commands were called with, with the sandbox path removed
 stublog() { sed "s#$ROOT##g" "$STUBLOG"; }
 
+# hold_lists_lock: another job is loading the package lists, and is done after a second.
+# It then writes "[other job] done" to $STUBLOG. Call "wait" at the end.
+hold_lists_lock() {
+  {
+    flock 9
+    touch "$ROOT/lock-held"
+    sleep 1
+    echo "[other job] done" >> "$STUBLOG"
+  } 9> "$ROOT/run/homebridge-apt-lists.lock" &
+  while [ ! -e "$ROOT/lock-held" ]; do sleep 0.1; done
+}
+
 # run_in <folder> <interpreter> <script> [args]: run with the fake commands first on the PATH.
 # Sets $OUT (standard output and errors together, sandbox path removed) and $STATUS.
 run_in() {

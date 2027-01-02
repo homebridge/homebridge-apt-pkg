@@ -21,6 +21,8 @@
 RESULT_DIR=/var/lib/homebridge-package-update
 STATUS_FILE="$RESULT_DIR/status.json"
 LOG_FILE="$RESULT_DIR/update.log"
+# system-update-check takes the same lock: a second "apt-get update" does not wait, it fails.
+LISTS_LOCK=/run/homebridge-apt-lists.lock
 
 export DEBIAN_FRONTEND=noninteractive
 export LC_ALL=C.UTF-8
@@ -86,7 +88,7 @@ main() {
   # Error-Mode=any: without it, apt says all is well when a server could not be reached, and goes on
   # with the old list. A problem with some other repository must not block the update, so this only
   # matters when no newer package is found, or when the update fails.
-  if ! apt-get update -o APT::Update::Error-Mode=any; then
+  if ! { flock -w 300 9 && apt-get update -o APT::Update::Error-Mode=any; } 9> "$LISTS_LOCK"; then
     lists_complete=0
     hint=" Not all package lists could be updated. Is the network up?"
   fi

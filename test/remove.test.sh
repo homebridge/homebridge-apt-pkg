@@ -51,12 +51,13 @@ assert_missing "$(STATE)/package.json.saved" "prerm upgrade saves nothing (prein
 
 section "purge: the saved list and the result of the last package update are deleted too"
 sandbox_new purge
-mkdir -p "$(STATE)" "$ROOT/var/lib/homebridge-package-update"
+mkdir -p "$(STATE)" "$ROOT/var/lib/homebridge-package-update" "$ROOT/var/lib/homebridge-system-update"
 echo '{}' > "$(STATE)/package.json.saved"
 echo '{}' > "$ROOT/var/lib/homebridge-package-update/status.json"
 run_in "$ROOT/cwd" "$BASH" "$POSTRM" purge
 assert_missing "$(STATE)" "/var/lib/homebridge-apt-pkg is gone"
 assert_missing "$ROOT/var/lib/homebridge-package-update" "/var/lib/homebridge-package-update is gone"
+assert_missing "$ROOT/var/lib/homebridge-system-update" "/var/lib/homebridge-system-update is gone"
 assert_missing "$(STORAGE)" "/var/lib/homebridge is gone"
 
 finish

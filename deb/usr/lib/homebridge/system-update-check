@@ -1,0 +1,76 @@
+#!/bin/bash
+
+# Gets the newest lists of packages ("apt-get update"), so that the Homebridge UI can show how many
+# updates are waiting for this system. It is run as root by homebridge-system-update-check.service.
+#
+# It installs nothing. Without it, nothing on a Raspberry Pi gets these lists, and the UI would
+# count with old ones. The UI does the counting itself, as that needs no root rights.
+#
+# The service user may start this job (see /usr/share/polkit-1/rules.d/homebridge.rules), so:
+# - it takes no arguments and reads nothing that the service user can write to;
+# - this file is in /usr/lib/homebridge, which belongs to root. Do not move it to /opt/homebridge.
+#
+# The result is written to check.json, and the output of apt to check.log. Everyone can read both.
+# "state" in check.json is one of:
+#   running      the check has started. If the service is not active, it was cut off (power loss)
+#   success      all lists are new
+#   failed       at least one list could not be loaded: see "message" and check.log. The others can
+#                still be new, for example when only one extra repository has a problem
+
+RESULT_DIR=/var/lib/homebridge-system-update
+STATUS_FILE="$RESULT_DIR/check.json"
+LOG_FILE="$RESULT_DIR/check.log"
+# package-update takes the same lock: a second "apt-get update" does not wait, it fails.
+LISTS_LOCK=/run/homebridge-apt-lists.lock
+
+export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C.UTF-8
+
+STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+FINISHED=0
+
+# write_status <state> <message>: replace check.json in one step, so a reader never sees half a file
+write_status() {
+  local finished_at=""
+  [ "$1" = "running" ] || finished_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  jq -n \
+    --arg state "$1" --arg message "$2" --arg startedAt "$STARTED_AT" --arg finishedAt "$finished_at" \
+    '{state: $state, message: $message, startedAt: $startedAt, finishedAt: $finishedAt}
+      | map_values(if . == "" then null else . end)' > "$STATUS_FILE.new" \
+    && chmod 644 "$STATUS_FILE.new" \
+    && mv -f "$STATUS_FILE.new" "$STATUS_FILE"
+}
+
+# finish <state> <message> <exit code>
+finish() {
+  FINISHED=1
+  echo "$2"
+  write_status "$1" "$2"
+  exit "$3"
+}
+
+# A stop signal, or a mistake in this script, must not leave "running" behind.
+# shellcheck disable=SC2317,SC2329 # called by the trap in main
+on_exit() {
+  [ "$FINISHED" = "1" ] || write_status failed "The check was stopped before it was finished."
+}
+
+main() {
+  mkdir -p "$RESULT_DIR"
+  chmod 755 "$RESULT_DIR"
+  : > "$LOG_FILE"
+  chmod 644 "$LOG_FILE"
+  exec >> "$LOG_FILE" 2>&1 < /dev/null
+
+  trap on_exit EXIT
+  trap 'exit 1' INT TERM HUP
+
+  write_status running "Looking for updates."
+  # Error-Mode=any: without it, apt says all is well when a server could not be reached, and goes
+  # on with the old list.
+  { flock -w 300 9 && apt-get update -o APT::Update::Error-Mode=any; } 9> "$LISTS_LOCK" \
+    || finish failed "Not all lists of updates could be loaded. Is the network up?" 1
+  finish success "The lists of updates are new." 0
+}
+
+main

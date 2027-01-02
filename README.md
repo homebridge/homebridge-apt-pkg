@@ -97,6 +97,16 @@ systemctl start --no-block homebridge-package-update.service
 * The result is in `/var/lib/homebridge-package-update/status.json`, and the output of `apt` in `update.log` next to it.
 * A package that is on hold (`sudo apt-mark hold homebridge`) is not updated.
 
+### Looking for system updates
+
+The package also has a job that gets the newest lists of updates for the whole system, like `sudo apt update`. It installs nothing. The Homebridge UI uses it to show how many updates are waiting, and the Homebridge service user is allowed to start it:
+
+```bash
+systemctl start homebridge-system-update-check.service
+```
+
+* The result is in `/var/lib/homebridge-system-update/check.json`, and the output of `apt` in `check.log` next to it.
+
 ### Changing to another channel
 
 This sets the channel (`stable`, `beta` or `alpha`) that the updates come from. The Homebridge service user is allowed to start this job too:

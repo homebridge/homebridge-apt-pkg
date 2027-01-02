@@ -41,7 +41,9 @@ On an installed system:
 /etc/hb-service/homebridge/prestart.d/   scripts that run as root before each start
 /usr/lib/homebridge/package-update       updates the package, run by homebridge-package-update.service (root only)
 /usr/lib/homebridge/package-channel      sets the apt channel, run by homebridge-package-channel@<channel>.service (root only)
-/var/lib/homebridge-package-update/      the result and the log of the last such update
+/usr/lib/homebridge/system-update-check  gets the lists of system updates, run by homebridge-system-update-check.service (root only)
+/var/lib/homebridge-package-update/      the result and the log of the last update of the package
+/var/lib/homebridge-system-update/       the result and the log of the last check for system updates
 /var/lib/homebridge-apt-pkg/             files the package scripts hand to each other (root only)
 ```
 

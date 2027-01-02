@@ -94,6 +94,14 @@ assert_json "$(RESULT)/status.json" '.state == "failed" and (.message | contains
 assert_contains "$(stublog)" "Error-Mode=any" "apt is told to report a server that can not be reached"
 assert_not_contains "$(stublog)" "[apt-get] install" "nothing is installed"
 
+section "the check for system updates is loading the lists at the same moment"
+system busy 2.0.31 2.0.32
+hold_lists_lock
+run_job
+wait
+assert_eq "[other job] done" "$(stublog | head -n 1)" "the update waits for it, as apt would fail"
+assert_json "$(RESULT)/status.json" '.state == "success"' "and then works"
+
 section "another apt repository has a problem, and there is a newer package"
 system other-repo 2.0.31 2.0.32
 FAKE_APT_FAILS=update run_job

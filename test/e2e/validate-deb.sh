@@ -395,10 +395,14 @@ if [ "$LIFECYCLE" = "1" ]; then
 
   step "Purging the package (apt-get purge)"
   have_systemd || stop_service
-  # The update job makes this folder when it runs, and it did not run here.
+  # These jobs make their folders when they run, and they did not run here.
   if [ -e /usr/lib/homebridge/package-update ]; then
     mkdir -p /var/lib/homebridge-package-update
     echo '{}' > /var/lib/homebridge-package-update/status.json
+  fi
+  if [ -e /usr/lib/homebridge/system-update-check ]; then
+    mkdir -p /var/lib/homebridge-system-update
+    echo '{}' > /var/lib/homebridge-system-update/check.json
   fi
   apt-get purge -y homebridge > /tmp/apt-purge.log 2>&1 || {
     tail -n 20 /tmp/apt-purge.log
@@ -407,6 +411,7 @@ if [ "$LIFECYCLE" = "1" ]; then
   [ ! -e "$STORAGE" ] || die "$STORAGE is still there after a purge"
   [ ! -e /var/lib/homebridge-apt-pkg ] || die "/var/lib/homebridge-apt-pkg is still there after a purge"
   [ ! -e /var/lib/homebridge-package-update ] || die "/var/lib/homebridge-package-update is still there after a purge"
+  [ ! -e /var/lib/homebridge-system-update ] || die "/var/lib/homebridge-system-update is still there after a purge"
   [ ! -e /opt/homebridge ] || die "/opt/homebridge is still there after a purge"
   pass "the storage folder and the program files are gone"
 else

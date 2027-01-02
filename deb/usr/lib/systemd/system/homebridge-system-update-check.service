@@ -1,0 +1,11 @@
+# Gets the newest lists of packages, to see which updates are waiting for this system. It installs
+# nothing. Nothing starts this by itself: it is started on request, by an admin or by the Homebridge
+# UI ("systemctl start --no-block homebridge-system-update-check.service").
+[Unit]
+Description=Look for system updates
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/homebridge/system-update-check

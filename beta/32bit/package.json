@@ -18,8 +18,8 @@
   "private": false,
   "dependencies": {
     "@homebridge-plugins/homebridge-updater": "3.2.2",
-    "homebridge": "2.6.1-beta.9",
-    "homebridge-config-ui-x": "5.31.1-beta.34",
+    "homebridge": "2.6.1-beta.11",
+    "homebridge-config-ui-x": "5.31.1-beta.44",
     "node": "22.24.0"
   }
 }
